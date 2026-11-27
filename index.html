@@ -32,7 +32,15 @@
     display: grid; gap: 16px;
     grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
   }
-  @media (max-width: 460px) { .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 460px) {
+    body { padding: 40px 14px 56px; }
+    header { margin-bottom: 28px; }
+    .grid { grid-template-columns: 1fr; gap: 12px; }
+    .card { padding: 12px; gap: 14px; }
+    .thumb { width: 88px; height: 88px; }
+    .name { font-size: 1rem; }
+  }
+  a { -webkit-tap-highlight-color: transparent; }
   .card {
     display: flex; align-items: center; gap: 18px;
     background: var(--card); border: 1px solid var(--line); border-radius: 16px;
