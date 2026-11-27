@@ -1,31 +1,43 @@
 const REPO = "Jakub-Nowicki/wishlist";
+const ORIGIN = "https://jakub-nowicki.github.io";
 const LISTS = {
   jakub: { file: "items.json", secret: "PASSWORD_JAKUB" },
   kalina: { file: "kalina.json", secret: "PASSWORD_KALINA" }
 };
-const ORIGIN = "https://jakub-nowicki.github.io";
 
 const BRANDS = {
   "nike.com": "Nike", "adidas.com": "adidas", "on.com": "On", "casio.com": "Casio",
   "slayybrand.com": "SLAYY", "hufworldwide.com": "HUF", "oakley.com": "Oakley",
   "arcteryx.com": "Arc'teryx", "amazon.com": "Amazon", "backmarket.com": "Back Market",
-  "coros.com": "COROS", "newbalance.com": "New Balance", "hoka.com": "HOKA", "asics.com": "ASICS"
+  "coros.com": "COROS", "newbalance.com": "New Balance", "hoka.com": "HOKA", "asics.com": "ASICS",
+  "jeanpaulgaultier.com": "Jean Paul Gaultier"
 };
 
 const cors = {
   "Access-Control-Allow-Origin": ORIGIN,
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type"
 };
 
 const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", ...cors } });
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors }
+  });
 
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
-    const path = new URL(req.url).pathname;
-    if (req.method !== "POST" || path !== "/add") return json({ error: "Not found" }, 404);
+    const u = new URL(req.url);
+
+    if (req.method === "GET" && u.pathname === "/list") {
+      const list = LISTS[u.searchParams.get("list")];
+      if (!list) return json({ error: "Unknown list" }, 400);
+      const file = await readFile(env, list.file);
+      return file ? json(file.items) : json({ error: "Couldn't read list" }, 502);
+    }
+
+    if (req.method !== "POST") return json({ error: "Not found" }, 404);
 
     let body;
     try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
@@ -34,29 +46,50 @@ export default {
     if (!list) return json({ error: "Pick Jakub or Kalina." }, 400);
     if (!(await same(body.password || "", env[list.secret] || ""))) return json({ error: "Wrong password." }, 401);
 
-    let url;
-    try { url = new URL(body.url); } catch { return json({ error: "That doesn't look like a link." }, 400); }
-    if (!/^https?:$/.test(url.protocol)) return json({ error: "That doesn't look like a link." }, 400);
-
-    const found = await scrape(url);
-    const item = {
-      brand: clean(body.brand) || found.brand,
-      name: clean(body.name) || found.name,
-      url: url.href,
-      img: fixImg(clean(body.img) || found.img, url)
-    };
-
-    if (!item.name) return json({ error: "Missing name", found: { ...found, img: fixImg(found.img, url) } }, 422);
-
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await save(env, item, list.file);
-      if (res === "ok") return json({ item });
-      if (res === "dupe") return json({ error: "That item is already on the list." }, 409);
-      if (res !== "conflict") return json({ error: "Couldn't save to GitHub." }, 502);
-    }
-    return json({ error: "Couldn't save to GitHub. Try again." }, 502);
+    if (u.pathname === "/login") return json({ ok: true });
+    if (u.pathname === "/add") return add(env, list.file, body);
+    if (u.pathname === "/delete") return remove(env, list.file, body.url);
+    return json({ error: "Not found" }, 404);
   }
 };
+
+async function add(env, file, body) {
+  let url;
+  try { url = new URL(body.url); } catch { return json({ error: "That doesn't look like a link." }, 400); }
+  if (!/^https?:$/.test(url.protocol)) return json({ error: "That doesn't look like a link." }, 400);
+
+  const found = await scrape(url);
+  found.img = fixImg(found.img, url);
+  const item = body.manual
+    ? { brand: clean(body.brand) || found.brand, name: clean(body.name), url: url.href, img: fixImg(clean(body.img), url) }
+    : { ...found, url: url.href };
+
+  const weakName = !item.name || item.name.toLowerCase() === (item.brand || "").toLowerCase();
+  if (body.manual ? !item.name : weakName || !item.img) {
+    return json({ error: "Missing details", found: { ...found, name: weakName ? "" : found.name } }, 422);
+  }
+
+  const res = await update(env, file, items => {
+    if (items.some(i => i.url === item.url)) return "dupe";
+    items.push(item);
+    return `Add ${item.name}`;
+  });
+  if (res === "dupe") return json({ error: "That item is already on the list." }, 409);
+  return res === "ok" ? json({ item }) : json({ error: "Couldn't save to GitHub. Try again." }, 502);
+}
+
+async function remove(env, file, target) {
+  let name = "";
+  const res = await update(env, file, items => {
+    const i = items.findIndex(x => x.url === target);
+    if (i < 0) return "missing";
+    name = items[i].name;
+    items.splice(i, 1);
+    return `Remove ${name}`;
+  });
+  if (res === "missing") return json({ ok: true });
+  return res === "ok" ? json({ ok: true, name }) : json({ error: "Couldn't save to GitHub. Try again." }, 502);
+}
 
 async function same(a, b) {
   const enc = new TextEncoder();
@@ -113,10 +146,11 @@ function fromJsonLd(html) {
 }
 
 function tidyName(name, brand) {
-  let n = decode(name).split(/\s+\|\s+/)[0];
+  let n = decode(name).split(/\s+[|·]\s+/)[0];
   n = n.replace(/\s*[.|-]\s*(Nike\.com|Amazon\.com.*|Back Market)$/i, "");
   n = n.replace(/^Buy\s+/i, "");
   if (brand && n.toLowerCase().startsWith(brand.toLowerCase() + " ")) n = n.slice(brand.length + 1);
+  if (brand && n.toLowerCase().endsWith(" - " + brand.toLowerCase())) n = n.slice(0, -(brand.length + 3));
   return clean(n);
 }
 
@@ -137,10 +171,15 @@ async function scrape(url) {
 
   const ld = fromJsonLd(html);
   const titleTag = decode(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || "").trim();
-  const brand = brandFor(url, meta(html, "og:site_name") || clean(ld.brand));
-  const rawName = ld.name || meta(html, "og:title") || meta(html, "twitter:title") || titleTag;
-  const name = rawName && !/access denied|just a moment|robot|captcha/i.test(rawName) ? tidyName(rawName, brand) : "";
-  const img = meta(html, "og:image") || meta(html, "og:image:secure_url") || meta(html, "twitter:image") || ld.img || "";
+  const brand = brandFor(url, clean(ld.brand) || meta(html, "og:site_name"));
+  const ogTitle = meta(html, "og:title") || meta(html, "twitter:title");
+  const candidates = [ogTitle, ld.name, titleTag]
+    .filter(t => t && !/access denied|just a moment|robot|captcha|forbidden/i.test(t))
+    .map(t => tidyName(t, brand))
+    .filter(t => t && t.toLowerCase() !== brand.toLowerCase());
+  const name = candidates[0] || "";
+  const img = [meta(html, "og:image"), meta(html, "og:image:secure_url"), meta(html, "twitter:image"), ld.img]
+    .find(i => i && !/logo|favicon|placeholder/i.test(i)) || "";
   return { brand, name, img };
 }
 
@@ -165,28 +204,38 @@ function b64encode(s) {
   return btoa(bin);
 }
 
-async function save(env, item, file) {
-  const api = `https://api.github.com/repos/${REPO}/contents/${file}`;
-  const headers = {
+function gh(env) {
+  return {
     "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
     "Accept": "application/vnd.github+json",
     "User-Agent": "wishlist-worker"
   };
-  const r = await fetch(api, { headers });
-  if (!r.ok) return "error";
-  const current = await r.json();
-  const items = JSON.parse(b64decode(current.content));
-  if (items.some(i => i.url === item.url)) return "dupe";
-  items.push(item);
-  const put = await fetch(api, {
-    method: "PUT",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message: `Add ${item.name}`,
-      content: b64encode(JSON.stringify(items, null, 2) + "\n"),
-      sha: current.sha
-    })
-  });
-  if (put.status === 409 || put.status === 422) return "conflict";
-  return put.ok ? "ok" : "error";
+}
+
+async function readFile(env, file) {
+  const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${file}`, { headers: gh(env) });
+  if (!r.ok) return null;
+  const f = await r.json();
+  return { sha: f.sha, items: JSON.parse(b64decode(f.content)) };
+}
+
+async function update(env, file, change) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = await readFile(env, file);
+    if (!current) return "error";
+    const message = change(current.items);
+    if (message === "dupe" || message === "missing") return message;
+    const put = await fetch(`https://api.github.com/repos/${REPO}/contents/${file}`, {
+      method: "PUT",
+      headers: { ...gh(env), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message,
+        content: b64encode(JSON.stringify(current.items, null, 2) + "\n"),
+        sha: current.sha
+      })
+    });
+    if (put.ok) return "ok";
+    if (put.status !== 409 && put.status !== 422) return "error";
+  }
+  return "error";
 }
