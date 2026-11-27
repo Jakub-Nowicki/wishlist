@@ -165,7 +165,7 @@ async function scrape(url) {
       },
       redirect: "follow",
       cf: { cacheTtl: 0 },
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(4000)
     });
     if (r.ok) html = (await r.text()).slice(0, 1_500_000);
   } catch {}

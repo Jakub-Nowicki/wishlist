@@ -291,7 +291,7 @@ async function call(path, body) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(25000)
+    signal: AbortSignal.timeout(20000)
   });
   let d = {};
   try { d = await r.json(); } catch {}
