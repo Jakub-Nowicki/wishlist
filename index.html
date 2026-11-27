@@ -35,7 +35,11 @@
   .wrap { max-width: 960px; margin: 0 auto; }
   header { text-align: center; margin-bottom: 40px; }
   h1 { font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 700; letter-spacing: -0.03em; }
-  .sub { color: var(--muted); margin-top: 6px; }
+  .grid, h1, footer { transition: opacity .28s ease, transform .28s ease; }
+  body.switching .grid, body.switching h1, body.switching footer { opacity: 0; transform: translateY(8px); }
+  .card, .thumb, .tabs button, .who button, .lock, .del, .brand, footer, .fallback, .panel input, .row button {
+    transition: background-color .35s ease, border-color .35s ease, color .35s ease, transform .15s, box-shadow .15s;
+  }
   .tabs { display: flex; justify-content: center; gap: 6px; margin-top: 22px; }
   .tabs button, .who button {
     font: inherit; font-size: .92rem; font-weight: 600; padding: 8px 18px; border-radius: 999px; cursor: pointer;
@@ -52,7 +56,6 @@
     display: flex; align-items: center; gap: 18px;
     background: var(--card); border: 1px solid var(--line); border-radius: 16px;
     padding: 14px; text-decoration: none; color: inherit;
-    transition: transform .15s, box-shadow .15s, border-color .15s;
   }
   .card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.06); border-color: #d6d2ca; }
   body.kalina .card:hover { border-color: #e9c6d0; box-shadow: 0 10px 24px rgba(217,142,163,.12); }
@@ -147,7 +150,6 @@
 <div class="wrap">
   <header>
     <h1 id="title">Jakub's Wishlist</h1>
-    <p class="sub">Things I'd love to get. Tap any item to see it.</p>
     <nav class="tabs" id="tabs">
       <button data-list="jakub">Jakub</button>
       <button data-list="kalina">Kalina</button>
@@ -243,24 +245,42 @@ async function fetchList(list) {
   return r.json();
 }
 
+const cache = {};
+const wait = ms => new Promise(r => setTimeout(r, ms));
 let loadId = 0;
-async function load() {
+
+async function getList(list) {
+  try { cache[list] = await fetchList(list); } catch { cache[list] ||= []; }
+  return cache[list];
+}
+
+async function load(animate) {
   const id = ++loadId;
-  $("title").textContent = document.title = `${LISTS[current].name}'s Wishlist`;
-  document.body.classList.toggle("kalina", current === "kalina");
-  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.list === current));
-  let data = [];
-  try { data = await fetchList(current); } catch {}
+  const list = current;
+  document.body.classList.toggle("kalina", list === "kalina");
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.list === list));
+  if (animate) {
+    document.body.classList.add("switching");
+    await wait(280);
+  }
+  const hadCache = !!cache[list];
+  const data = cache[list] || await getList(list);
   if (id !== loadId) return;
+  $("title").textContent = document.title = `${LISTS[list].name}'s Wishlist`;
   items = data;
   render();
+  requestAnimationFrame(() => document.body.classList.remove("switching"));
+  if (hadCache) getList(list).then(fresh => {
+    if (id === loadId && current === list && JSON.stringify(fresh) !== JSON.stringify(items)) { items = fresh; render(); }
+  });
+  for (const other of Object.keys(LISTS)) if (!cache[other]) getList(other);
 }
 
 function switchTo(l) {
   if (l === current) return;
   current = l;
   history.replaceState(null, "", l === "jakub" ? location.pathname : "#" + l);
-  load();
+  load(true);
 }
 
 $("tabs").onclick = e => { if (e.target.dataset.list) switchTo(e.target.dataset.list); };
@@ -381,7 +401,7 @@ grid.addEventListener("click", async e => {
   try {
     const { ok } = await call("/delete", { list: auth.who, password: auth.pw, url: item.url });
     if (ok) {
-      items = items.filter(i => i.url !== item.url);
+      items = cache[current] = items.filter(i => i.url !== item.url);
       render();
       return;
     }
