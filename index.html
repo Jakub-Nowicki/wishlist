@@ -55,6 +55,15 @@
   .go { font-size: 0.88rem; font-weight: 500; display: flex; align-items: center; gap: 6px; }
   .go span { transition: transform .15s; }
   .card:hover .go span { transform: translateX(4px); }
+  .tabs { display: flex; justify-content: center; gap: 6px; margin-top: 22px; }
+  .tabs button, .who button {
+    font: inherit; font-size: .92rem; font-weight: 600; padding: 8px 18px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--text); transition: all .15s;
+  }
+  .tabs button.active, .who button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .who { display: flex; gap: 6px; margin-bottom: 12px; }
+  .who button { flex: 1; padding: 9px; }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 40px 0; }
   footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 48px; }
 
   .lock {
@@ -108,8 +117,12 @@
 
 <div class="wrap">
   <header>
-    <h1>Jakub's Wishlist</h1>
+    <h1 id="title">Jakub's Wishlist</h1>
     <p class="sub">Things I'd love to get. Tap any item to see it.</p>
+    <nav class="tabs" id="tabs">
+      <button data-list="jakub">Jakub</button>
+      <button data-list="kalina">Kalina</button>
+    </nav>
   </header>
   <main class="grid" id="grid"></main>
   <footer id="count"></footer>
@@ -118,6 +131,10 @@
 <div class="overlay" id="overlay">
   <form class="panel" id="form" autocomplete="off">
     <h2>Add an item</h2>
+    <div class="who" id="who">
+      <button type="button" data-who="jakub">Jakub</button>
+      <button type="button" data-who="kalina">Kalina</button>
+    </div>
     <input type="password" id="pw" placeholder="Password" autocomplete="current-password">
     <input type="url" id="url" placeholder="Paste product link" required>
     <div class="extra" id="extra">
@@ -137,12 +154,15 @@
 const API = "https://wishlist.jjnowicki24.workers.dev";
 const grid = document.getElementById("grid");
 const count = document.getElementById("count");
+const LISTS = { jakub: { name: "Jakub", file: "items.json" }, kalina: { name: "Kalina", file: "kalina.json" } };
 let items = [];
+let current = LISTS[location.hash.slice(1)] ? location.hash.slice(1) : "jakub";
+let who = current;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function render() {
-  grid.innerHTML = items.map(i => `
+  grid.innerHTML = items.length ? items.map(i => `
     <a class="card" href="${esc(i.url)}" target="_blank" rel="noopener">
       <div class="thumb">${i.img
         ? `<img src="${esc(i.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=fallback>${esc((i.brand || "?")[0])}</span>'">`
@@ -154,14 +174,47 @@ function render() {
         </div>
         <div class="go">View item <span>→</span></div>
       </div>
-    </a>`).join("");
+    </a>`).join("") : `<p class="empty">No items yet.</p>`;
   count.textContent = `${items.length} item${items.length === 1 ? "" : "s"}`;
 }
 
-fetch("items.json?t=" + Date.now()).then(r => r.json()).then(d => { items = d; render(); });
+function load(extra) {
+  document.getElementById("title").textContent = `${LISTS[current].name}'s Wishlist`;
+  document.title = `${LISTS[current].name}'s Wishlist`;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.list === current));
+  items = [];
+  grid.innerHTML = "";
+  count.textContent = "";
+  fetch(LISTS[current].file + "?t=" + Date.now()).then(r => r.json()).catch(() => []).then(d => {
+    items = d;
+    if (extra && !items.some(i => i.url === extra.url)) items.push(extra);
+    render();
+  });
+}
+
+document.getElementById("tabs").onclick = e => {
+  const l = e.target.dataset.list;
+  if (!l || l === current) return;
+  current = l;
+  history.replaceState(null, "", l === "jakub" ? location.pathname : "#" + l);
+  load();
+};
+window.onhashchange = () => { const l = location.hash.slice(1) || "jakub"; if (LISTS[l] && l !== current) { current = l; load(); } };
+load();
 
 const $ = id => document.getElementById(id);
 const overlay = $("overlay"), extra = $("extra"), msg = $("msg"), addBtn = $("add");
+
+function savedPw(p) { try { return sessionStorage["pw_" + p] || ""; } catch { return ""; } }
+
+function setWho(p) {
+  who = p;
+  document.querySelectorAll("#who button").forEach(b => b.classList.toggle("active", b.dataset.who === p));
+  $("pw").value = savedPw(p);
+  $("pw").placeholder = `${LISTS[p].name}'s password`;
+}
+
+$("who").onclick = e => { if (e.target.dataset.who) { setWho(e.target.dataset.who); $("pw").focus(); } };
 
 function closePanel() {
   overlay.classList.remove("open");
@@ -172,10 +225,8 @@ function closePanel() {
 
 $("lock").onclick = () => {
   overlay.classList.add("open");
-  let saved = "";
-  try { saved = sessionStorage.pw || ""; } catch {}
-  $("pw").value = saved;
-  (saved ? $("url") : $("pw")).focus();
+  setWho(current);
+  ($("pw").value ? $("url") : $("pw")).focus();
 };
 $("cancel").onclick = closePanel;
 overlay.onclick = e => { if (e.target === overlay) closePanel(); };
@@ -184,7 +235,7 @@ $("form").onsubmit = async e => {
   e.preventDefault();
   addBtn.disabled = true;
   msg.textContent = "Adding…";
-  const body = { password: $("pw").value, url: $("url").value.trim() };
+  const body = { list: who, password: $("pw").value, url: $("url").value.trim() };
   if (extra.classList.contains("show")) {
     body.name = $("name").value.trim();
     body.brand = $("brand").value.trim();
@@ -194,10 +245,16 @@ $("form").onsubmit = async e => {
     const r = await fetch(API + "/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json();
     if (r.ok) {
-      try { sessionStorage.pw = body.password; } catch {}
-      items.push(d.item);
-      render();
-      msg.textContent = `Added "${d.item.name}". It's saved for everyone within a minute.`;
+      try { sessionStorage["pw_" + who] = body.password; } catch {}
+      if (who !== current) {
+        current = who;
+        history.replaceState(null, "", who === "jakub" ? location.pathname : "#" + who);
+        load(d.item);
+      } else {
+        items.push(d.item);
+        render();
+      }
+      msg.textContent = `Added "${d.item.name}" to ${LISTS[who].name}'s list. Everyone will see it within a minute.`;
       setTimeout(closePanel, 1800);
     } else if (r.status === 422) {
       extra.classList.add("show");

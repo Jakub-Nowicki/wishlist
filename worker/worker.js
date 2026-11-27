@@ -1,5 +1,8 @@
 const REPO = "Jakub-Nowicki/wishlist";
-const FILE = "items.json";
+const LISTS = {
+  jakub: { file: "items.json", secret: "PASSWORD_JAKUB" },
+  kalina: { file: "kalina.json", secret: "PASSWORD_KALINA" }
+};
 const ORIGIN = "https://jakub-nowicki.github.io";
 
 const BRANDS = {
@@ -27,7 +30,9 @@ export default {
     let body;
     try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
 
-    if (!(await same(body.password || "", env.PASSWORD || ""))) return json({ error: "Wrong password." }, 401);
+    const list = LISTS[body.list];
+    if (!list) return json({ error: "Pick Jakub or Kalina." }, 400);
+    if (!(await same(body.password || "", env[list.secret] || ""))) return json({ error: "Wrong password." }, 401);
 
     let url;
     try { url = new URL(body.url); } catch { return json({ error: "That doesn't look like a link." }, 400); }
@@ -44,7 +49,7 @@ export default {
     if (!item.name) return json({ error: "Missing name", found: { ...found, img: fixImg(found.img, url) } }, 422);
 
     for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await save(env, item);
+      const res = await save(env, item, list.file);
       if (res === "ok") return json({ item });
       if (res === "dupe") return json({ error: "That item is already on the list." }, 409);
       if (res !== "conflict") return json({ error: "Couldn't save to GitHub." }, 502);
@@ -160,8 +165,8 @@ function b64encode(s) {
   return btoa(bin);
 }
 
-async function save(env, item) {
-  const api = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+async function save(env, item, file) {
+  const api = `https://api.github.com/repos/${REPO}/contents/${file}`;
   const headers = {
     "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
     "Accept": "application/vnd.github+json",
@@ -169,8 +174,8 @@ async function save(env, item) {
   };
   const r = await fetch(api, { headers });
   if (!r.ok) return "error";
-  const file = await r.json();
-  const items = JSON.parse(b64decode(file.content));
+  const current = await r.json();
+  const items = JSON.parse(b64decode(current.content));
   if (items.some(i => i.url === item.url)) return "dupe";
   items.push(item);
   const put = await fetch(api, {
@@ -179,7 +184,7 @@ async function save(env, item) {
     body: JSON.stringify({
       message: `Add ${item.name}`,
       content: b64encode(JSON.stringify(items, null, 2) + "\n"),
-      sha: file.sha
+      sha: current.sha
     })
   });
   if (put.status === 409 || put.status === 422) return "conflict";
