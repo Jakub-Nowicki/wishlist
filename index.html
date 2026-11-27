@@ -287,7 +287,12 @@ $("tabs").onclick = e => { if (e.target.dataset.list) switchTo(e.target.dataset.
 window.onhashchange = () => { const l = location.hash.slice(1) || "jakub"; if (LISTS[l]) switchTo(l); };
 
 async function call(path, body) {
-  const r = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(API + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(25000)
+  });
   let d = {};
   try { d = await r.json(); } catch {}
   return { status: r.status, ok: r.ok, d };
@@ -379,8 +384,13 @@ $("addForm").onsubmit = async e => {
     } else {
       $("addMsg").textContent = d.error || "Something went wrong.";
     }
-  } catch {
-    $("addMsg").textContent = "Couldn't reach the server. Try again.";
+  } catch (err) {
+    if (err.name === "TimeoutError" && !manual) {
+      $("extra").classList.remove("hide");
+      $("addMsg").textContent = "That store is taking too long. Type the name (and a picture link if you have one), then press Add.";
+    } else {
+      $("addMsg").textContent = "Couldn't reach the server. Try again.";
+    }
   }
   $("addBtn").disabled = false;
 };

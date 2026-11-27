@@ -164,7 +164,8 @@ async function scrape(url) {
         "Accept-Language": "en-US,en;q=0.9"
       },
       redirect: "follow",
-      cf: { cacheTtl: 0 }
+      cf: { cacheTtl: 0 },
+      signal: AbortSignal.timeout(8000)
     });
     if (r.ok) html = (await r.text()).slice(0, 1_500_000);
   } catch {}
@@ -177,10 +178,17 @@ async function scrape(url) {
     .filter(t => t && !/access denied|just a moment|robot|captcha|forbidden/i.test(t))
     .map(t => tidyName(t, brand))
     .filter(t => t && t.toLowerCase() !== brand.toLowerCase());
-  const name = candidates[0] || "";
+  const name = candidates[0] || nameFromUrl(url);
   const img = [meta(html, "og:image"), meta(html, "og:image:secure_url"), meta(html, "twitter:image"), ld.img]
     .find(i => i && !/logo|favicon|placeholder/i.test(i)) || "";
   return { brand, name, img };
+}
+
+function nameFromUrl(url) {
+  const parts = url.pathname.split("/").filter(p => /[a-z]-[a-z]/i.test(p) && !/\.\w+$/.test(p) && p.length > 6);
+  const slug = parts.sort((a, b) => b.length - a.length)[0];
+  if (!slug) return "";
+  return slug.split("-").filter(w => /^[a-z]+$/i.test(w) && !/.[A-Z]/.test(w)).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
 }
 
 function fixImg(img, base) {
