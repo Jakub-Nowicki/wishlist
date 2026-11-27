@@ -16,6 +16,14 @@
     --line: #e7e4de;
     --accent: #1c1c1c;
   }
+  body.kalina {
+    --bg: #fbf0f2;
+    --line: #f1dbe1;
+    --muted: #a8838d;
+    --accent: #d98ea3;
+  }
+  body.kalina .card:hover { border-color: #e9c6d0; box-shadow: 0 10px 24px rgba(217,142,163,.12); }
+  body.kalina .lock { color: #e2b6c2; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: "Inter", system-ui, -apple-system, sans-serif;
@@ -23,6 +31,7 @@
     color: var(--text);
     line-height: 1.5;
     padding: 64px 20px 80px;
+    transition: background-color .3s;
   }
   .wrap { max-width: 960px; margin: 0 auto; }
   header { text-align: center; margin-bottom: 40px; }
@@ -86,7 +95,7 @@
     width: 100%; font: inherit; font-size: 16px; padding: 11px 12px; margin-bottom: 10px;
     border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text);
   }
-  .panel input:focus { outline: none; border-color: var(--text); }
+  .panel input:focus { outline: none; border-color: var(--accent); }
   .extra { display: none; }
   .extra.show { display: block; }
   .row { display: flex; gap: 8px; margin-top: 4px; }
@@ -181,6 +190,7 @@ function render() {
 function load(extra) {
   document.getElementById("title").textContent = `${LISTS[current].name}'s Wishlist`;
   document.title = `${LISTS[current].name}'s Wishlist`;
+  document.body.classList.toggle("kalina", current === "kalina");
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.list === current));
   items = [];
   grid.innerHTML = "";
