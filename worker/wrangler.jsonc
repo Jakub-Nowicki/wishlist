@@ -1,0 +1,6 @@
+{
+  "name": "wishlist",
+  "main": "worker.js",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true
+}

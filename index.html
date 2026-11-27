@@ -32,15 +32,6 @@
     display: grid; gap: 16px;
     grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
   }
-  @media (max-width: 460px) {
-    body { padding: 40px 14px 56px; }
-    header { margin-bottom: 28px; }
-    .grid { grid-template-columns: 1fr; gap: 12px; }
-    .card { padding: 12px; gap: 14px; }
-    .thumb { width: 88px; height: 88px; }
-    .name { font-size: 1rem; }
-  }
-  a { -webkit-tap-highlight-color: transparent; }
   .card {
     display: flex; align-items: center; gap: 18px;
     background: var(--card); border: 1px solid var(--line); border-radius: 16px;
@@ -65,9 +56,56 @@
   .go span { transition: transform .15s; }
   .card:hover .go span { transform: translateX(4px); }
   footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 48px; }
+
+  .lock {
+    position: fixed; top: 12px; right: 12px; width: 30px; height: 30px;
+    border: none; border-radius: 50%; background: transparent; color: #c9c5bd;
+    cursor: pointer; display: grid; place-items: center; opacity: .6; transition: opacity .15s;
+  }
+  .lock:hover { opacity: 1; color: var(--muted); }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(28,28,28,.35); display: none;
+    align-items: center; justify-content: center; padding: 16px; z-index: 10;
+  }
+  .overlay.open { display: flex; }
+  .panel {
+    width: 100%; max-width: 420px; background: var(--card); border-radius: 18px;
+    padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,.15);
+  }
+  .panel h2 { font-size: 1.1rem; margin-bottom: 14px; }
+  .panel input {
+    width: 100%; font: inherit; font-size: 16px; padding: 11px 12px; margin-bottom: 10px;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text);
+  }
+  .panel input:focus { outline: none; border-color: var(--text); }
+  .extra { display: none; }
+  .extra.show { display: block; }
+  .row { display: flex; gap: 8px; margin-top: 4px; }
+  .row button {
+    flex: 1; font: inherit; font-weight: 600; padding: 11px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: var(--text);
+  }
+  .row button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .row button:disabled { opacity: .5; cursor: default; }
+  .msg { font-size: .88rem; color: var(--muted); margin-top: 12px; }
+  .msg:empty { display: none; }
+
+  a { -webkit-tap-highlight-color: transparent; }
+  @media (max-width: 460px) {
+    body { padding: 40px 14px 56px; }
+    header { margin-bottom: 28px; }
+    .grid { grid-template-columns: 1fr; gap: 12px; }
+    .card { padding: 12px; gap: 14px; }
+    .thumb { width: 88px; height: 88px; }
+    .name { font-size: 1rem; }
+  }
 </style>
 </head>
 <body>
+<button class="lock" id="lock" aria-label="Add item">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+</button>
+
 <div class="wrap">
   <header>
     <h1>Jakub's Wishlist</h1>
@@ -76,49 +114,43 @@
   <main class="grid" id="grid"></main>
   <footer id="count"></footer>
 </div>
-<script>
-const items = [
-  { brand: "Nike", name: "AeroSwift Men's Dri-FIT ADV Printed Short-Sleeve Running Top", url: "https://www.nike.com/t/aeroswift-mens-dri-fit-adv-printed-short-sleeve-running-top-q4lL8glO/IM5365-010", img: "https://static.nike.com/a/images/t_default/u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/52316ffe-f1b2-4e50-b3d7-9fc5f2ec26ca/M+NK+DFADV+AROSWFT+SS+AOP.png" },
-  { brand: "Nike", name: "Stride Men's Dri-FIT Waffle Crew-Neck Top", url: "https://www.nike.com/t/stride-mens-dri-fit-waffle-crew-neck-top-JmmEwueu/IZ3962-100", img: "https://static.nike.com/a/images/t_default/u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/f83bdeb9-a39e-454e-9d6a-1495b6d5b25c/M+NK+DF+STRIDE+WAFFLE+CREW+NBW.png" },
-  { brand: "Nike", name: "Stride Men's Dri-FIT Waffle Crew-Neck Top", url: "https://www.nike.com/t/stride-mens-dri-fit-waffle-crew-neck-top-JmmEwueu/IZ3962-006", img: "https://static.nike.com/a/images/t_default/u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/f8ed02cd-5711-47e4-a4d1-b16a49acd636/M+NK+DF+STRIDE+WAFFLE+CREW+NBW.png" },
-  { brand: "Nike", name: "AeroSwift Men's Dri-FIT ADV Short-Sleeve Graphic Running Top", url: "https://www.nike.com/t/aeroswift-mens-dri-fit-adv-short-sleeve-graphic-running-top-p3GRdrwW/IM5222-010", img: "https://static.nike.com/a/images/t_default/u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/6fb4ebc1-e8ed-4c11-8cb0-eb2c681e3c61/M+NK+DFADV+AEROSWIFT+GFX+SS.png" },
-  { brand: "On", name: "Men's Performance Volt-T", url: "https://www.on.com/en-us/products/performance-volt-t-m-1mg3115/mens/espresso-apparel-1MG31154959", img: "https://images.ctfassets.net/hnk2vsx53n6l/20T6bvYdtfB171LU5jbs3x/27b4eed40a9d91c1923bcaa947a84f7b/4332cf9c8cb8b643e8828094591fa89031652dec.jpg?w=600&h=600&fit=pad&bg=rgb:ffffff&q=85&fm=webp" },
-  { brand: "adidas", name: "adi365 Iconic Running Short Tight", url: "https://www.adidas.com/us/adi365-iconic-running-short-tight/JZ2478.html", img: "https://assets.adidas.com/images/w_500,f_auto,q_auto/bc357912e3654c0aa70380fb547dc0ef_9366/adi365_Iconic_Running_Short_Tight_Black_JZ2478_21_model.jpg" },
-  { brand: "adidas", name: "adi365 Iconic/// Running Tights", url: "https://www.adidas.com/us/adi365-iconic----running-tights/JZ2477.html", img: "https://assets.adidas.com/images/w_500,f_auto,q_auto/19af8dbae9094b5a8d8c3ec94f303538_9366/adi365_Iconic---_Running_Tights_Black_JZ2477_21_model.jpg" },
-  { brand: "adidas", name: "Adizero Running Tee", url: "https://www.adidas.com/us/adizero-running-tee/JF3473.html", img: "https://assets.adidas.com/images/w_500,f_auto,q_auto/a8baa578384443c7985418e9b4f03556_9366/Adizero_Running_Tee_Black_JF3473_HM1.jpg" },
-  { brand: "adidas", name: "Adizero Running Singlet", url: "https://www.adidas.com/us/adizero-running-singlet/JN0298.html", img: "https://assets.adidas.com/images/w_500,f_auto,q_auto/e330d43b30e04c04b35134bfa9e0bfb0_9366/Adizero_Running_Singlet_Grey_JN0298_HM1.jpg" },
-  { brand: "adidas", name: "Oversized Track Pants", url: "https://www.adidas.com/us/oversized-track-pants/KS7530.html", img: "https://assets.adidas.com/images/w_500,f_auto,q_auto/644ddd68d08046c89f891b790da473e7_9366/OVERSIZED_TRACK_PANTS_Black_KS7530_21_model.jpg" },
-  { brand: "adidas", name: "Adibreak Pant", url: "https://www.adidas.com/us/adibreak-pant/KQ8851.html", img: "https://assets.adidas.com/images/w_500,f_auto,q_auto/8a2a592443a841cabee9a4e511827043_9366/ADIBREAK_PANT_Black_KQ8851_21_model.jpg" },
-  { brand: "Casio", name: "AQ230A-7AVT Vintage Silver Watch", url: "https://www.casio.com/us/watches/casio/product.AQ-230A-7AVT/", img: "https://www.casio.com/content/dam/casio/product-info/locales/us/en/timepiece/product/watch/A/AQ/AQ2/aq-230a-7amqy/assets/AQ-230A-7AMQY.png" },
-  { brand: "Casio", name: "Vintage Silver Watch MTPB190D-7BV", url: "https://www.casio.com/us/watches/casio/product.MTP-B190D-7BV/", img: "https://www.casio.com/content/dam/casio/product-info/locales/us/en/timepiece/product/watch/M/MT/MTP/mtp-b190d-7bv/assets/MTP-B190D-7BV.png" },
-  { brand: "SLAYY", name: "Naszyjnik z Akwamarynem (Aquamarine Necklace)", url: "https://slayybrand.com/pl/products/aquamarine-pendant", img: "https://slayybrand.com/cdn/shop/files/pendant3.jpg?v=1758663064" },
-  { brand: "HUF", name: "HUF x Riot Games 2026 Worlds Teemo Plush", url: "https://hufworldwide.com/products/2026-worlds-teemo-plush-ac01395?variant=51423022612649", img: "https://hufworldwide.com/cdn/shop/files/2026-WORLDS-TEEMO-PLUSH_MULTI_AC01395_MULTI_03.png?v=1792433176" },
-  { brand: "Oakley", name: "Meta Vanguard AI Glasses (Black Frame, Prizm Black Lenses)", url: "https://www.oakley.com/en-us/product/W0OW8001?variant=888392690401", img: "https://assets2.oakley.com/prod-onecp-record-files/pieyewear/50c7b966-dbd1-48f2-9119-b410014fc0b6/0OW8001__800107__P21__shad__qt.png" },
-  { brand: "Oakley", name: "Radar EV Path Sunglasses (Matte Black, Prizm Road)", url: "https://www.oakley.com/en-us/product/W0OO9208?variant=888392243683", img: "https://assets2.oakley.com/prod-onecp-record-files/pieyewear/a6abb62f-62df-4bd5-a09c-b35e014fa099/0OO9208__920846__P21__shad__qt.png" },
-  { brand: "Nike", name: "Trail GORE-TEX Storm-FIT Running Gloves", url: "https://www.nike.com/t/trail-gore-tex-storm-fit-running-gloves-nqN7cXyP/N1012397-042", img: "https://static.nike.com/a/images/t_default/u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/e92dee8e-7da5-4c96-80c9-e1c95d9fbe56/NIKE+THERMA-FIT+GORE-TEX+RG.png" },
-  { brand: "Nike", name: "Pacer Men's Therma-FIT Midweight Running Gloves", url: "https://www.nike.com/t/pacer-mens-therma-fit-midweight-running-gloves-xZfeLiFe/N1011911-082", img: "https://static.nike.com/a/images/t_default/u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/840ced22-7f8f-4f05-914d-4c723bfa764e/NIKE+M+PACER+SPHERE+MW+RG.png" },
-  { brand: "Nike", name: "Pacer Men's Therma-FIT Lightweight Gloves", url: "https://www.nike.com/t/pacer-mens-therma-fit-lightweight-gloves-oiyIdJGv/N1015971-042", img: "https://static.nike.com/a/images/t_default/u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/5d42f4bb-4773-41a2-ac89-7f886572a7ea/NK+M+PACER+LIGHTWEIGHT+RG+REFL.png" },
-  { brand: "Arc'teryx", name: "Merino Wool Grotto Mid Sock", url: "https://arcteryx.com/us/en/shop/merino-wool-grotto-mid-sock-0461?colour=7009", img: "https://images-dynamic-arcteryx.imgix.net/details/1350x1710/F26-X000010461-Merino-Wool-Grotto-Mid-Sock-Black-Graphite-Hover.jpg" },
-  { brand: "Arc'teryx", name: "Satoro Merino Neck Gaiter", url: "https://arcteryx.com/us/en/shop/satoro-merino-neck-gaiter-9937", img: "https://images-dynamic-arcteryx.imgix.net/details/1350x1710/F26-X000009937-Satoro-Merino-Neck-Gaiter-Black-Arctic-Silk-Front.jpg" },
-  { brand: "Arc'teryx", name: "Gamma 5 Panel Cap", url: "https://arcteryx.com/us/en/shop/gamma-5-panel-cap-9484", img: "https://images-dynamic-arcteryx.imgix.net/details/1350x1710/F26-X000009484-Gamma-5-Panel-Cap-Black-Arctic-Silk-Front.jpg" },
-  { brand: "Amazon", name: "Red Rising (Deluxe Slipcase Edition) by Pierce Brown", url: "https://www.amazon.com/dp/0593871529", img: "https://m.media-amazon.com/images/I/71PjsD8iHwL._SL500_.jpg" },
-  { brand: "adidas", name: "Samba OG Shoes", url: "https://www.adidas.com/us/samba-og-shoes/IE3438.html", img: "https://assets.adidas.com/images/w_500,f_auto,q_auto/e2f8f7e1c3c94815a2cbdea28b6255d6_9366/Samba_OG_Shoes_Black_IE3438_01_standard.jpg" },
-  { brand: "adidas", name: "CLOT Samba by Edison Chen Shoes", url: "https://www.adidas.com/us/clot-samba-by-edison-chen-shoes/KI4323.html", img: "https://assets.adidas.com/images/w_500,f_auto,q_auto/39e5df4daae84f01a841b06083e3cde7_9366/CLOT_SAMBA_BY_EDISON_CHEN_Shoes_Black_KI4323_01_00_standard.jpg" },
-  { brand: "Back Market", name: "iPhone 15 Pro, Unlocked (Refurbished)", url: "https://www.backmarket.com/en-us/p/iphone-15-pro", img: "https://d2e6ccujb3mkqf.cloudfront.net/630d3534-d5d5-4bfe-b463-96d492cf236f-1_9ea5c641-c88d-4a58-b780-770fdc6e77dc.jpg" },
-  { brand: "COROS", name: "PACE 4 Jakob Ingebrigtsen \"Fearless\" Edition", url: "https://coros.com/buy/pace4-jakob?variant=47771673624788", img: "https://cdn.shopify.com/s/files/1/1672/6075/files/Front_view_of_COROS_PACE_4_Fearless_Series.png?v=1775720829" },
-  { brand: "adidas", name: "Firebird Adicolor Denim Pants", url: "https://www.adidas.com/us/firebird-adicolor-denim-pants/KD1497.html", img: "https://assets.adidas.com/images/w_500,f_auto,q_auto/dc1e419758f745e7aabee3678265599c_9366/FIREBIRD_ADICOLOR_DENIM_PANTS_Black_KD1497_HM1.jpg" }
-];
 
+<div class="overlay" id="overlay">
+  <form class="panel" id="form" autocomplete="off">
+    <h2>Add an item</h2>
+    <input type="password" id="pw" placeholder="Password" autocomplete="current-password">
+    <input type="url" id="url" placeholder="Paste product link" required>
+    <div class="extra" id="extra">
+      <input type="text" id="name" placeholder="Item name">
+      <input type="text" id="brand" placeholder="Brand">
+      <input type="url" id="img" placeholder="Picture link (optional)">
+    </div>
+    <div class="row">
+      <button type="button" id="cancel">Cancel</button>
+      <button type="submit" class="primary" id="add">Add</button>
+    </div>
+    <p class="msg" id="msg"></p>
+  </form>
+</div>
+
+<script>
+const API = "https://wishlist.jjnowicki24.workers.dev";
 const grid = document.getElementById("grid");
 const count = document.getElementById("count");
+let items = [];
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
 function render() {
   grid.innerHTML = items.map(i => `
-    <a class="card" href="${i.url}" target="_blank" rel="noopener">
-      <div class="thumb"><img src="${i.img}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fallback',textContent:'${i.brand[0]}'}))"></div>
+    <a class="card" href="${esc(i.url)}" target="_blank" rel="noopener">
+      <div class="thumb">${i.img
+        ? `<img src="${esc(i.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=fallback>${esc((i.brand || "?")[0])}</span>'">`
+        : `<span class="fallback">${esc((i.brand || "?")[0])}</span>`}</div>
       <div class="info">
         <div>
-          <div class="brand">${i.brand}</div>
-          <div class="name">${i.name}</div>
+          <div class="brand">${esc(i.brand)}</div>
+          <div class="name">${esc(i.name)}</div>
         </div>
         <div class="go">View item <span>→</span></div>
       </div>
@@ -126,7 +158,61 @@ function render() {
   count.textContent = `${items.length} item${items.length === 1 ? "" : "s"}`;
 }
 
-render();
+fetch("items.json?t=" + Date.now()).then(r => r.json()).then(d => { items = d; render(); });
+
+const $ = id => document.getElementById(id);
+const overlay = $("overlay"), extra = $("extra"), msg = $("msg"), addBtn = $("add");
+
+function closePanel() {
+  overlay.classList.remove("open");
+  $("form").reset();
+  extra.classList.remove("show");
+  msg.textContent = "";
+}
+
+$("lock").onclick = () => {
+  overlay.classList.add("open");
+  let saved = "";
+  try { saved = sessionStorage.pw || ""; } catch {}
+  $("pw").value = saved;
+  (saved ? $("url") : $("pw")).focus();
+};
+$("cancel").onclick = closePanel;
+overlay.onclick = e => { if (e.target === overlay) closePanel(); };
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  addBtn.disabled = true;
+  msg.textContent = "Adding…";
+  const body = { password: $("pw").value, url: $("url").value.trim() };
+  if (extra.classList.contains("show")) {
+    body.name = $("name").value.trim();
+    body.brand = $("brand").value.trim();
+    body.img = $("img").value.trim();
+  }
+  try {
+    const r = await fetch(API + "/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (r.ok) {
+      try { sessionStorage.pw = body.password; } catch {}
+      items.push(d.item);
+      render();
+      msg.textContent = `Added "${d.item.name}". It's saved for everyone within a minute.`;
+      setTimeout(closePanel, 1800);
+    } else if (r.status === 422) {
+      extra.classList.add("show");
+      $("name").value = d.found?.name || "";
+      $("brand").value = d.found?.brand || "";
+      $("img").value = d.found?.img || "";
+      msg.textContent = "The store didn't share everything. Fill in what's missing and press Add.";
+    } else {
+      msg.textContent = d.error || "Something went wrong.";
+    }
+  } catch {
+    msg.textContent = "Couldn't reach the server. Try again.";
+  }
+  addBtn.disabled = false;
+};
 </script>
 </body>
 </html>
