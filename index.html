@@ -204,10 +204,15 @@ try { auth = JSON.parse(sessionStorage.auth || "null"); } catch {}
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const canEdit = () => auth && auth.who === current;
 
+const byBrand = list => list
+  .map((item, n) => ({ item, n }))
+  .sort((a, b) => (a.item.brand || "").localeCompare(b.item.brand || "", undefined, { sensitivity: "base" }) || a.n - b.n)
+  .map(x => x.item);
+
 function render() {
-  grid.innerHTML = items.length ? items.map((i, n) => `
+  grid.innerHTML = items.length ? byBrand(items).map(i => `
     <a class="card" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
-      ${canEdit() ? `<button class="del" data-n="${n}" aria-label="Delete">✕</button>` : ""}
+      ${canEdit() ? `<button class="del" data-url="${esc(i.url)}" aria-label="Delete">✕</button>` : ""}
       <div class="thumb">${i.img
         ? `<img src="${esc(i.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=fallback>${esc((i.brand || "?")[0])}</span>'">`
         : `<span class="fallback">${esc((i.brand || "?")[0])}</span>`}</div>
@@ -371,7 +376,7 @@ grid.addEventListener("click", async e => {
     btn.textContent = "Delete?";
     return;
   }
-  const item = items[+btn.dataset.n];
+  const item = items.find(i => i.url === btn.dataset.url);
   btn.textContent = "…";
   try {
     const { ok } = await call("/delete", { list: auth.who, password: auth.pw, url: item.url });
