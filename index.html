@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jakub's Wishlist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f5f2;
+    --card: #ffffff;
+    --text: #1c1c1c;
+    --muted: #7a7873;
+    --line: #e7e4de;
+    --accent: #1c1c1c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 64px 20px 80px;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 40px; }
+  h1 { font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 700; letter-spacing: -0.03em; }
+  .sub { color: var(--muted); margin-top: 6px; }
+  .filters {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    margin-bottom: 36px;
+  }
+  .filters button {
+    font: inherit; font-size: 0.9rem; font-weight: 500;
+    padding: 8px 16px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+    cursor: pointer; transition: all .15s;
+  }
+  .filters button:hover { border-color: var(--text); }
+  .filters button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .grid {
+    display: grid; gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+  .card {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 20px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 22px; text-decoration: none; color: inherit;
+    transition: transform .15s, box-shadow .15s, border-color .15s;
+  }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.06); border-color: #d6d2ca; }
+  .brand {
+    font-size: 0.72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .name { font-size: 1.05rem; font-weight: 600; margin-top: 6px; }
+  .go { font-size: 0.88rem; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .go span { transition: transform .15s; }
+  .card:hover .go span { transform: translateX(4px); }
+  footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 48px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Jakub's Wishlist</h1>
+    <p class="sub">Things I'd love to get. Tap any item to see it.</p>
+  </header>
+  <nav class="filters" id="filters"></nav>
+  <main class="grid" id="grid"></main>
+  <footer id="count"></footer>
+</div>
+<script>
+const items = [
+  { brand: "Nike", name: "AeroSwift Men's Dri-FIT ADV Printed Short-Sleeve Running Top", url: "https://www.nike.com/t/aeroswift-mens-dri-fit-adv-printed-short-sleeve-running-top-q4lL8glO/IM5365-010" },
+  { brand: "Nike", name: "Stride Men's Dri-FIT Waffle Crew-Neck Top", url: "https://www.nike.com/t/stride-mens-dri-fit-waffle-crew-neck-top-JmmEwueu/IZ3962-100" },
+  { brand: "Nike", name: "Stride Men's Dri-FIT Waffle Crew-Neck Top", url: "https://www.nike.com/t/stride-mens-dri-fit-waffle-crew-neck-top-JmmEwueu/IZ3962-006" },
+  { brand: "Nike", name: "AeroSwift Men's Dri-FIT ADV Short-Sleeve Graphic Running Top", url: "https://www.nike.com/t/aeroswift-mens-dri-fit-adv-short-sleeve-graphic-running-top-p3GRdrwW/IM5222-010" },
+  { brand: "On", name: "Men's Performance Volt-T", url: "https://www.on.com/en-us/products/performance-volt-t-m-1mg3115/mens/espresso-apparel-1MG31154959" },
+  { brand: "adidas", name: "adi365 Iconic Running Short Tight", url: "https://www.adidas.com/us/adi365-iconic-running-short-tight/JZ2478.html" },
+  { brand: "adidas", name: "adi365 Iconic/// Running Tights", url: "https://www.adidas.com/us/adi365-iconic----running-tights/JZ2477.html" },
+  { brand: "adidas", name: "Adizero Running Tee", url: "https://www.adidas.com/us/adizero-running-tee/JF3473.html" },
+  { brand: "adidas", name: "Adizero Running Singlet", url: "https://www.adidas.com/us/adizero-running-singlet/JN0298.html" },
+  { brand: "adidas", name: "Oversized Track Pants", url: "https://www.adidas.com/us/oversized-track-pants/KS7530.html" },
+  { brand: "adidas", name: "Adibreak Pant", url: "https://www.adidas.com/us/adibreak-pant/KQ8851.html" },
+  { brand: "Casio", name: "AQ230A-7AVT Vintage Silver Watch", url: "https://www.casio.com/us/watches/casio/product.AQ-230A-7AVT/" },
+  { brand: "Casio", name: "Vintage Silver Watch MTPB190D-7BV", url: "https://www.casio.com/us/watches/casio/product.MTP-B190D-7BV/" },
+  { brand: "SLAYY", name: "Naszyjnik z Akwamarynem (Aquamarine Necklace)", url: "https://slayybrand.com/pl/products/aquamarine-pendant" },
+  { brand: "HUF", name: "HUF x Riot Games 2026 Worlds Teemo Plush", url: "https://hufworldwide.com/products/2026-worlds-teemo-plush-ac01395?variant=51423022612649" }
+];
+
+const grid = document.getElementById("grid");
+const filters = document.getElementById("filters");
+const count = document.getElementById("count");
+const brands = ["All", ...new Set(items.map(i => i.brand))];
+let current = "All";
+
+function render() {
+  const shown = current === "All" ? items : items.filter(i => i.brand === current);
+  grid.innerHTML = shown.map(i => `
+    <a class="card" href="${i.url}" target="_blank" rel="noopener">
+      <div>
+        <div class="brand">${i.brand}</div>
+        <div class="name">${i.name}</div>
+      </div>
+      <div class="go">View item <span>→</span></div>
+    </a>`).join("");
+  filters.innerHTML = brands.map(b =>
+    `<button class="${b === current ? "active" : ""}" data-b="${b}">${b}</button>`).join("");
+  count.textContent = `${shown.length} item${shown.length === 1 ? "" : "s"}`;
+}
+
+filters.addEventListener("click", e => {
+  if (e.target.dataset.b) { current = e.target.dataset.b; render(); }
+});
+render();
+</script>
+</body>
+</html>
